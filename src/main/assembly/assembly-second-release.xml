@@ -33,5 +33,13 @@
       <source>ENTREGA2.md</source>
       <outputDirectory>/</outputDirectory>
     </file>
+    <file>
+      <source>configuration.xsd</source>
+      <outputDirectory>/</outputDirectory>
+    </file>
+    <file>
+      <source>configuration.xsl</source>
+      <outputDirectory>/</outputDirectory>
+    </file>
   </files>
 </assembly>

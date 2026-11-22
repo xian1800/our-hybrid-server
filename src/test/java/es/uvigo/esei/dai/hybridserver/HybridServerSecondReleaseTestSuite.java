@@ -7,7 +7,8 @@ import org.junit.platform.suite.api.Suite;
 @SelectClasses({
   Step1TestSuite.class,
   Step3TestSuite.class,
-  Step4TestSuite.class
+  Step4TestSuite.class,
+  Step6TestSuite.class
 })
 public class HybridServerSecondReleaseTestSuite {
 }
