@@ -23,20 +23,11 @@ import es.uvigo.esei.dai.hybridserver.http.HTTPRequestMethod;
 
 @Tag("request")
 public class HTTPRequestPOSTEncodedTest {
-  private String requestText;
   private String encodedRequestText;
   private HTTPRequest request;
 
   @BeforeEach
   public void setUp() throws Exception {
-    this.requestText =
-      "POST / HTTP/1.1\r\n"
-      + "Host: localhost\r\n"
-      + "Content-Type: application/x-www-form-urlencoded\r\n"
-      + "Content-Length: 116\r\n"
-      + "\r\n"
-      + "message=Hello world!!&mensaje=¡¡Hola mundo!!&mensaxe=Ola mundo!!&mensagem=Olá mundo!!";
-
     this.encodedRequestText =
       "POST / HTTP/1.1\r\n"
       + "Host: localhost\r\n"
@@ -101,7 +92,10 @@ public class HTTPRequestPOSTEncodedTest {
   public final void testGetContent() {
     assertThat(
       request.getContent(),
-      is(equalTo("message=Hello world!!&mensaje=¡¡Hola mundo!!&mensaxe=Ola mundo!!&mensagem=Olá mundo!!"))
+      is(equalTo(
+        "message=Hello+world%21%21&mensaje=%C2%A1%C2%A1Hola+mundo%21%21&mensaxe=Ola+mundo%21%21"
+          + "&mensagem=Ol%C3%A1+mundo%21%21"
+      ))
     );
   }
 
@@ -112,7 +106,7 @@ public class HTTPRequestPOSTEncodedTest {
 
   @Test
   public final void testToString() {
-    assertThat(request.toString(), is(equalTo(requestText)));
+    assertThat(request.toString(), is(equalTo(encodedRequestText)));
   }
 
   @Test
@@ -128,7 +122,7 @@ public class HTTPRequestPOSTEncodedTest {
 
     assertThat(parsedRequest.getResourceParameters(), hasEntry("value", "a+b&c"));
     assertThat(parsedRequest.getResourceParameters(), hasEntry("literal", "%2B plus"));
-    assertThat(parsedRequest.getContent(), is(equalTo("value=a+b&c&literal=%2B plus")));
+    assertThat(parsedRequest.getContent(), is(equalTo(body)));
   }
 
   @Test

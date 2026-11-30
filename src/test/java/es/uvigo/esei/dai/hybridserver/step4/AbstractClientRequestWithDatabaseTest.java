@@ -80,11 +80,16 @@ extends JdbcTestCase {
 	public void testGetList() throws IOException {
 		final String pageURL = url + getResourceName();
 		final String content = getContentWithType(pageURL, "text/html");
+		assertThat(content, containsString("<ul>"));
 		
 		for (String[] page : pages) {
 			final String uuid = page[0];
 			
 			assertThat(content, containsString(uuid));
+			assertThat(
+				content,
+				containsString("<li><a href=\"" + getResourceName() + "?uuid=" + uuid + "\">" + uuid + "</a></li>")
+			);
 		}
 	}
 
@@ -110,6 +115,7 @@ extends JdbcTestCase {
 		final String responseContent = postContent(url + getResourceName(), singletonMap(getResourceName(), content));
 		final String uuid = extractUUIDFromText(responseContent);
 		assertThat(uuid, is(notNullValue()));
+		assertThat(responseContent, containsString("<!DOCTYPE html><html"));
 		
 		// Verificación de que la página de respuesta contiene un enlace a la nueva página
 		final String uuidHyperlink = "<a href=\"" + getResourceName() + "?uuid=" + uuid + "\">" + uuid + "</a>";

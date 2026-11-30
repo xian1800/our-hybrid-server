@@ -61,7 +61,9 @@ public final class JdbcXsdPageStore implements XsdPageStore {
     ) {
       statement.setString(1, uuid);
       statement.setString(2, content);
-      statement.executeUpdate();
+      final int insertedRows = statement.executeUpdate();
+      if (insertedRows != 1)
+        throw new SQLException("Expected to insert one XSD page, but inserted " + insertedRows);
     }
   }
 

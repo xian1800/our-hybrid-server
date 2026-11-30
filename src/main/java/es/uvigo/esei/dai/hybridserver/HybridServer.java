@@ -64,7 +64,7 @@ public class HybridServer implements AutoCloseable {
   private final DocumentController xmlController;
   private final DocumentController xsdController;
   private final XSLTController xsltController;
-  private ServerSocket serverSocket;
+  private volatile ServerSocket serverSocket;
   private Thread serverThread;
   private ExecutorService clientPool;
   private volatile boolean stop;
@@ -98,36 +98,25 @@ public class HybridServer implements AutoCloseable {
   }
 
   public void start() {
-    final ServerSocket serverSocket;
-
-    try {
-      serverSocket = new ServerSocket(this.servicePort);
-    } catch (IOException e) {
-      throw new RuntimeException("Could not start server on port " + this.servicePort, e);
-    }
-
     this.stop = false;
-    this.serverSocket = serverSocket;
     this.clientPool = Executors.newFixedThreadPool(this.numClients);
-    this.serverThread = new Thread(() -> this.acceptClients(serverSocket));
+    this.serverThread = new Thread(this::acceptClients);
     this.serverThread.start();
   }
 
-  private void acceptClients(ServerSocket serverSocket) {
-    try (serverSocket) {
+  private void acceptClients() {
+    try (ServerSocket serverSocket = new ServerSocket(this.servicePort)) {
+      this.serverSocket = serverSocket;
+
       while (!this.stop) {
         final Socket socket = serverSocket.accept();
-
-        if (this.stop) {
-          socket.close();
-          break;
-        }
-
         this.clientPool.execute(() -> this.handleClient(socket));
       }
     } catch (IOException e) {
       if (!this.stop)
         e.printStackTrace();
+    } finally {
+      this.serverSocket = null;
     }
   }
 
@@ -171,18 +160,17 @@ public class HybridServer implements AutoCloseable {
     this.stop = true;
 
     try {
-      this.serverSocket.close();
-    } catch (IOException e) {
-      throw new RuntimeException(e);
-    }
-
-    try {
+      final ServerSocket serverSocket = this.serverSocket;
+      if (serverSocket != null)
+        serverSocket.close();
       this.serverThread.join();
-      this.clientPool.shutdownNow();
+      this.clientPool.shutdown();
       this.clientPool.awaitTermination(Long.MAX_VALUE, TimeUnit.DAYS);
     } catch (InterruptedException e) {
       this.clientPool.shutdownNow();
       Thread.currentThread().interrupt();
+      throw new RuntimeException(e);
+    } catch (IOException e) {
       throw new RuntimeException(e);
     }
 
@@ -222,14 +210,17 @@ public class HybridServer implements AutoCloseable {
       final String uuid = request.getResourceParameters().get("uuid");
 
       if (uuid == null) {
-        final StringBuilder content = new StringBuilder("<html><body>");
+        final StringBuilder content = new StringBuilder(
+          "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"UTF-8\"><title>HTML pages</title></head>"
+            + "<body><h1>HTML pages</h1><ul>"
+        );
 
         for (String pageUuid : this.pages.listUuids()) {
-          content.append("<a href=\"html?uuid=").append(pageUuid).append("\">")
-            .append(pageUuid).append("</a>");
+          content.append("<li><a href=\"html?uuid=").append(pageUuid).append("\">")
+            .append(pageUuid).append("</a></li>");
         }
 
-        response.setContent(content.append("</body></html>").toString());
+        response.setContent(content.append("</ul></body></html>").toString());
         response.putParameter("Content-Type", "text/html");
       } else {
         final Optional<String> page = this.pages.findContent(uuid);
@@ -250,7 +241,10 @@ public class HybridServer implements AutoCloseable {
       } else {
         final String uuid = UUID.randomUUID().toString();
         this.pages.insert(uuid, parameters.get("html"));
-        response.setContent("<a href=\"html?uuid=" + uuid + "\">" + uuid + "</a>");
+        response.setContent(
+          "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"UTF-8\"><title>HTML page created</title></head>"
+            + "<body><p><a href=\"html?uuid=" + uuid + "\">" + uuid + "</a></p></body></html>"
+        );
         response.putParameter("Content-Type", "text/html");
       }
     } else if (request.getMethod() == HTTPRequestMethod.DELETE) {

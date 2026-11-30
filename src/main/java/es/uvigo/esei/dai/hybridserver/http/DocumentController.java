@@ -25,14 +25,17 @@ public class DocumentController {
       final String uuid = request.getResourceParameters().get("uuid");
 
       if (uuid == null) {
-        final StringBuilder content = new StringBuilder("<html><body>");
+        final StringBuilder content = new StringBuilder(
+          "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"UTF-8\"><title>Document pages</title></head>"
+            + "<body><h1>Document pages</h1><ul>"
+        );
 
         for (String pageUuid : this.pages.listUuids()) {
-          content.append("<a href=\"").append(this.resourceName).append("?uuid=").append(pageUuid)
-            .append("\">").append(pageUuid).append("</a>");
+          content.append("<li><a href=\"").append(this.resourceName).append("?uuid=").append(pageUuid)
+            .append("\">").append(pageUuid).append("</a></li>");
         }
 
-        response.setContent(content.append("</body></html>").toString());
+        response.setContent(content.append("</ul></body></html>").toString());
         response.putParameter(HTTPHeaders.CONTENT_TYPE.getHeader(), MIME.TEXT_HTML.getMime());
       } else {
         final Optional<String> content = this.pages.findContent(uuid);
@@ -78,7 +81,10 @@ public class DocumentController {
   }
 
   protected static void setCreatedResponse(HTTPResponse response, String resourceName, String uuid) {
-    response.setContent("<a href=\"" + resourceName + "?uuid=" + uuid + "\">" + uuid + "</a>");
+    response.setContent(
+      "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"UTF-8\"><title>Document created</title></head>"
+        + "<body><p><a href=\"" + resourceName + "?uuid=" + uuid + "\">" + uuid + "</a></p></body></html>"
+    );
     response.putParameter(HTTPHeaders.CONTENT_TYPE.getHeader(), MIME.TEXT_HTML.getMime());
   }
 }

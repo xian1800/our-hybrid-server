@@ -118,7 +118,7 @@ public class HTTPRequest {
 
     final boolean formContent = isFormContent();
     parseParameters(rawContent, formContent);
-    this.content = decodeFormContent(rawContent, formContent);
+    this.content = rawContent;
   }
 
   public HTTPRequestMethod getMethod() {
@@ -201,20 +201,6 @@ public class HTTPRequest {
     final int parametersStart = contentType.indexOf(';');
     final String mediaType = (parametersStart < 0 ? contentType : contentType.substring(0, parametersStart)).trim();
     return MIME.FORM.getMime().equalsIgnoreCase(mediaType);
-  }
-
-  private String decodeFormContent(String content, boolean formContent) throws HTTPParseException {
-    if (content == null || content.isEmpty())
-      return null;
-
-    if (!formContent)
-      return content;
-
-    try {
-      return URLDecoder.decode(content, StandardCharsets.UTF_8);
-    } catch (IllegalArgumentException e) {
-      throw new HTTPParseException("Invalid form content encoding", e);
-    }
   }
 
   private static String readCharacterBody(Reader reader, int contentLength) throws IOException, HTTPParseException {

@@ -61,7 +61,9 @@ public final class JdbcXmlPageStore implements XmlPageStore {
     ) {
       statement.setString(1, uuid);
       statement.setString(2, content);
-      statement.executeUpdate();
+      final int insertedRows = statement.executeUpdate();
+      if (insertedRows != 1)
+        throw new SQLException("Expected to insert one XML page, but inserted " + insertedRows);
     }
   }
 
