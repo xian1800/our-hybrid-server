@@ -31,7 +31,7 @@ Algunos comandos Maven que te serán útiles son:
 
 * `mvn test`: ejecuta los tests y genera un informe en `target/site/surefire-report.html`.
 * `mvn exec:java`: ejecuta la aplicación (es decir, ejecuta `Launcher`).
-* `mvn exec:java -Dexec.args="arg1 arg2 arg3"`: ejecuta la aplicación con los parámetos `arg1 arg2 arg3`. Por ejemplo, `mvn exec:java -Dexec.args="config.props"` ejecuta `Launcher` pasándole el parámetro `config.props`.
+* `mvn exec:java -Dexec.args="arg1"`: ejecuta la aplicación con el fichero de configuración indicado. Por ejemplo, `mvn exec:java -Dexec.args="configuration.xml"` ejecuta `Launcher` pasándole el fichero XML.
 * `mvn package`: empaqueta la aplicación. Generará un fichero `hybrid-server-<nombre del grupo>.r1.tar.gz` en la raíz del proyecto que es el que habrá que entregar en Moovi en la primera entrega.
 
 ## Arquitectura
@@ -174,27 +174,38 @@ db.password=hsdbpass
 
 **En el caso de que se reciba más de un parámetro deberá mostrarse un mensaje de error explicando cómo ejecutar correctamente la aplicación.**
 
-The configuration file is optional. Run the server with its default settings using:
+The XML configuration file is optional. Run the server with its default settings using:
 
 ```bash
 mvn exec:java
 ```
 
-To use a properties file, pass its path as the single application argument:
+To use an XML configuration file, pass its path as the single application argument:
 
 ```bash
-mvn exec:java -Dexec.args="config.props"
+mvn exec:java -Dexec.args="configuration.xml"
 ```
 
-For example, `config.props` can contain:
+The document is validated against the packaged `configuration.xsd` when it is loaded. A valid configuration has this structure:
 
-```properties
-numClients=50
-port=8888
-db.url=jdbc:mysql://localhost:3306/hstestdb
-db.user=hsdb
-db.password=hsdbpass
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration xmlns="http://www.esei.uvigo.es/dai/hybridserver">
+  <connections>
+    <http>8888</http>
+    <webservice>http://localhost:20000/hybridserver</webservice>
+    <numClients>50</numClients>
+  </connections>
+  <database>
+    <user>hsdb</user>
+    <password>hsdbpass</password>
+    <url>jdbc:mysql://localhost:3306/hstestdb</url>
+  </database>
+  <servers/>
+</configuration>
 ```
+
+If the XML is malformed or fails schema validation, the launcher prints an error and exits with a nonzero status.
 
 ## B. Segunda Entrega
 

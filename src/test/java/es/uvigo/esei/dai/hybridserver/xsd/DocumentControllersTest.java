@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 
 import es.uvigo.esei.dai.hybridserver.dao.InMemoryXmlPageStore;
 import es.uvigo.esei.dai.hybridserver.dao.InMemoryXsdPageStore;
+import es.uvigo.esei.dai.hybridserver.dao.InMemoryXsltPageStore;
 import es.uvigo.esei.dai.hybridserver.http.HTTPRequest;
 import es.uvigo.esei.dai.hybridserver.http.HTTPResponse;
 import es.uvigo.esei.dai.hybridserver.xml.XMLController;
@@ -23,7 +24,9 @@ class DocumentControllersTest {
       new InMemoryXsdPageStore(Map.of(UUID, "<xs:schema/>"))
     );
     final XMLController xmlController = new XMLController(
-      new InMemoryXmlPageStore(Map.of(UUID, "<document/>"))
+      new InMemoryXmlPageStore(Map.of(UUID, "<document/>")),
+      new InMemoryXsltPageStore(Map.of()),
+      new InMemoryXsdPageStore(Map.of())
     );
 
     final HTTPResponse xsdResponse = xsdController.handle(getRequest("/xsd?uuid=" + UUID));

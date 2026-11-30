@@ -1,17 +1,24 @@
 package es.uvigo.esei.dai.hybridserver;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.io.Reader;
 import java.util.ArrayList;
 import java.util.List;
 
 import javax.xml.XMLConstants;
+import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.transform.stream.StreamSource;
+import javax.xml.validation.Schema;
 import javax.xml.validation.SchemaFactory;
 
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.NodeList;
+import org.xml.sax.SAXException;
+import org.xml.sax.SAXParseException;
+import org.xml.sax.helpers.DefaultHandler;
 
 public class XMLConfigurationLoader {
   private static final String XSD_RESOURCE = "/configuration.xsd";
@@ -22,7 +29,7 @@ public class XMLConfigurationLoader {
     try {
       document = parseAndValidate(reader);
     } catch (Exception e) {
-      throw new Exception("Invalid XML configuration", e);
+      throw new Exception("Invalid XML configuration: " + e.getMessage(), e);
     }
 
     final Element root = document.getDocumentElement();
@@ -68,17 +75,38 @@ public class XMLConfigurationLoader {
   private Document parseAndValidate(Reader reader) throws Exception {
     final DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
     factory.setNamespaceAware(true);
-    final javax.xml.validation.Schema schema = SchemaFactory
-      .newInstance(XMLConstants.W3C_XML_SCHEMA_NS_URI)
-      .newSchema(new StreamSource(
-        XMLConfigurationLoader.class.getResourceAsStream(XSD_RESOURCE),
-        XSD_RESOURCE
-      ));
-    factory.setSchema(schema);
+    factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
+    factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, "");
+    factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "");
+    factory.setXIncludeAware(false);
+    factory.setExpandEntityReferences(false);
 
-    return factory.newDocumentBuilder().parse(
-      new org.xml.sax.InputSource(reader)
-    );
+    try (InputStream schemaInput = XMLConfigurationLoader.class.getResourceAsStream(XSD_RESOURCE)) {
+      if (schemaInput == null)
+        throw new IOException("Missing configuration schema resource " + XSD_RESOURCE);
+
+      final SchemaFactory schemaFactory = SchemaFactory.newInstance(XMLConstants.W3C_XML_SCHEMA_NS_URI);
+      schemaFactory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
+      schemaFactory.setProperty(XMLConstants.ACCESS_EXTERNAL_DTD, "");
+      schemaFactory.setProperty(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "");
+      final Schema schema = schemaFactory.newSchema(new StreamSource(schemaInput, XSD_RESOURCE));
+      factory.setSchema(schema);
+
+      final DocumentBuilder builder = factory.newDocumentBuilder();
+      builder.setErrorHandler(new DefaultHandler() {
+        @Override
+        public void error(SAXParseException exception) throws SAXException {
+          throw exception;
+        }
+
+        @Override
+        public void fatalError(SAXParseException exception) throws SAXException {
+          throw exception;
+        }
+      });
+
+      return builder.parse(new org.xml.sax.InputSource(reader));
+    }
   }
 
   private static void validateElementName(Element element, String name) throws Exception {

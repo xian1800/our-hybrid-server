@@ -88,7 +88,7 @@ public class HybridServer implements AutoCloseable {
     final XmlPageStore xmlPages = new JdbcXmlPageStore(configuration.dbUrl, configuration.dbUser, configuration.dbPassword);
     final XsdPageStore xsdPages = new JdbcXsdPageStore(configuration.dbUrl, configuration.dbUser, configuration.dbPassword);
     final XsltPageStore xsltPages = new JdbcXsltPageStore(configuration.dbUrl, configuration.dbUser, configuration.dbPassword);
-    this.xmlController = new XMLController(xmlPages);
+    this.xmlController = new XMLController(xmlPages, xsltPages, xsdPages);
     this.xsdController = new XSDController(xsdPages);
     this.xsltController = new XSLTController(xsltPages, xsdPages);
   }

@@ -17,42 +17,48 @@
  */
 package es.uvigo.esei.dai.hybridserver;
 
-import java.io.FileInputStream;
 import java.io.IOException;
-import java.util.Properties;
+import java.io.Reader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 public class Launcher {
   public static void main(String[] args) {
+    final int exitCode = run(args);
+    if (exitCode != 0)
+      System.exit(exitCode);
+  }
+
+  static int run(String[] args) {
     if (args.length > 1) {
       printUsage();
-      return;
-    }
-
-    final Properties properties = new Properties();
-
-    if (args.length == 1) {
-      try (FileInputStream input = new FileInputStream(args[0])) {
-        properties.load(input);
-      } catch (IOException e) {
-        System.err.println("Could not load configuration file '" + args[0] + "': " + e.getMessage());
-        return;
-      }
+      return 2;
     }
 
     final HybridServer server;
 
-    try {
-      server = new HybridServer(properties);
-    } catch (IllegalArgumentException e) {
-      System.err.println("Invalid server configuration: " + e.getMessage());
-      return;
+    if (args.length == 0) {
+      server = new HybridServer();
+    } else {
+      try (Reader reader = Files.newBufferedReader(Path.of(args[0]), StandardCharsets.UTF_8)) {
+        final Configuration configuration = new XMLConfigurationLoader().load(reader);
+        server = new HybridServer(configuration);
+      } catch (IOException | IllegalArgumentException e) {
+        System.err.println("Could not load configuration file '" + args[0] + "': " + e.getMessage());
+        return 1;
+      } catch (Exception e) {
+        System.err.println("Invalid XML configuration in '" + args[0] + "': " + e.getMessage());
+        return 1;
+      }
     }
 
     Runtime.getRuntime().addShutdownHook(new Thread(server::close));
     server.start();
+    return 0;
   }
 
   private static void printUsage() {
-    System.err.println("Usage: java es.uvigo.esei.dai.hybridserver.Launcher [config.props]");
+    System.err.println("Usage: java es.uvigo.esei.dai.hybridserver.Launcher [configuration.xml]");
   }
 }
