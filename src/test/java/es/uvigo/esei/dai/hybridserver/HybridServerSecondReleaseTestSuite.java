@@ -8,7 +8,8 @@ import org.junit.platform.suite.api.Suite;
   Step1TestSuite.class,
   Step3TestSuite.class,
   Step4TestSuite.class,
-  Step6TestSuite.class
+  Step6TestSuite.class,
+  Step7TestSuite.class
 })
 public class HybridServerSecondReleaseTestSuite {
 }

@@ -50,6 +50,8 @@ import es.uvigo.esei.dai.hybridserver.http.HTTPResponseStatus;
 import es.uvigo.esei.dai.hybridserver.xml.XMLController;
 import es.uvigo.esei.dai.hybridserver.xsd.XSDController;
 import es.uvigo.esei.dai.hybridserver.xslt.XSLTController;
+import es.uvigo.esei.dai.hybridserver.webservice.HybridServerService;
+import es.uvigo.esei.dai.hybridserver.webservice.HybridServerServiceImplementation;
 
 public class HybridServer implements AutoCloseable {
   private static final int DEFAULT_SERVICE_PORT = 8888;
@@ -64,6 +66,7 @@ public class HybridServer implements AutoCloseable {
   private final DocumentController xmlController;
   private final DocumentController xsdController;
   private final XSLTController xsltController;
+  private final HybridServerService webService;
   private volatile ServerSocket serverSocket;
   private Thread serverThread;
   private ExecutorService clientPool;
@@ -91,6 +94,7 @@ public class HybridServer implements AutoCloseable {
     this.xmlController = new XMLController(xmlPages, xsltPages, xsdPages);
     this.xsdController = new XSDController(xsdPages);
     this.xsltController = new XSLTController(xsltPages, xsdPages);
+    this.webService = new HybridServerServiceImplementation(this.pages, xmlPages, xsdPages, xsltPages);
   }
 
   public int getPort() {
