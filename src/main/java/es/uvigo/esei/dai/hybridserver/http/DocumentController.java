@@ -1,21 +1,35 @@
 package es.uvigo.esei.dai.hybridserver.http;
 
 import java.sql.SQLException;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
 import es.uvigo.esei.dai.hybridserver.dao.DocumentPageStore;
+import es.uvigo.esei.dai.hybridserver.webservice.DocumentType;
+import es.uvigo.esei.dai.hybridserver.webservice.RemoteServers;
+import es.uvigo.esei.dai.hybridserver.webservice.RemoteServers.RemoteListing;
 
 public class DocumentController {
   protected final DocumentPageStore pages;
+  protected final RemoteServers remoteServers;
+  protected final DocumentType type;
   private final String resourceName;
   private final String contentType;
 
-  public DocumentController(DocumentPageStore pages, String resourceName, String contentType) {
+  public DocumentController(DocumentPageStore pages, DocumentType type, String contentType) {
+    this(pages, type, contentType, RemoteServers.none());
+  }
+
+  public DocumentController(
+    DocumentPageStore pages, DocumentType type, String contentType, RemoteServers remoteServers
+  ) {
     this.pages = pages;
-    this.resourceName = resourceName;
+    this.type = type;
+    this.resourceName = type.getResourceName();
     this.contentType = contentType;
+    this.remoteServers = remoteServers == null ? RemoteServers.none() : remoteServers;
   }
 
   public HTTPResponse handle(HTTPRequest request) throws SQLException {
@@ -25,20 +39,10 @@ public class DocumentController {
       final String uuid = request.getResourceParameters().get("uuid");
 
       if (uuid == null) {
-        final StringBuilder content = new StringBuilder(
-          "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"UTF-8\"><title>Document pages</title></head>"
-            + "<body><h1>Document pages</h1><ul>"
-        );
-
-        for (String pageUuid : this.pages.listUuids()) {
-          content.append("<li><a href=\"").append(this.resourceName).append("?uuid=").append(pageUuid)
-            .append("\">").append(pageUuid).append("</a></li>");
-        }
-
-        response.setContent(content.append("</ul></body></html>").toString());
+        response.setContent(this.createListPage());
         response.putParameter(HTTPHeaders.CONTENT_TYPE.getHeader(), MIME.TEXT_HTML.getMime());
       } else {
-        final Optional<String> content = this.pages.findContent(uuid);
+        final Optional<String> content = this.findContent(uuid);
 
         if (content.isPresent()) {
           response.setContent(content.get());
@@ -63,6 +67,48 @@ public class DocumentController {
     }
 
     return response;
+  }
+
+  protected Optional<String> findContent(String uuid) throws SQLException {
+    final Optional<String> local = this.pages.findContent(uuid);
+
+    return local.isPresent() ? local : this.remoteServers.findContent(this.type, uuid);
+  }
+
+  private String createListPage() throws SQLException {
+    final StringBuilder content = new StringBuilder(
+      "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"UTF-8\"><title>Document pages</title></head>"
+        + "<body><h1>Document pages</h1>"
+    );
+
+    content.append("<h2>Local server</h2>");
+    appendList(content, "", this.pages.listUuids());
+
+    for (RemoteListing listing : this.remoteServers.listUuids(this.type)) {
+      content.append("<h2>").append(escape(listing.getServerName())).append("</h2>");
+      appendList(content, withTrailingSlash(listing.getHttpAddress()), listing.getUuids());
+    }
+
+    return content.append("</body></html>").toString();
+  }
+
+  private void appendList(StringBuilder content, String baseAddress, List<String> uuids) {
+    content.append("<ul>");
+
+    for (String uuid : uuids) {
+      content.append("<li><a href=\"").append(escape(baseAddress)).append(this.resourceName)
+        .append("?uuid=").append(uuid).append("\">").append(uuid).append("</a></li>");
+    }
+
+    content.append("</ul>");
+  }
+
+  private static String withTrailingSlash(String address) {
+    return address.endsWith("/") ? address : address + "/";
+  }
+
+  private static String escape(String text) {
+    return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;");
   }
 
   protected void createPostResponse(HTTPRequest request, HTTPResponse response) throws SQLException {

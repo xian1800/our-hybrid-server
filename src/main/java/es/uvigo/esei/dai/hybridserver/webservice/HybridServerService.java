@@ -1,38 +1,53 @@
 package es.uvigo.esei.dai.hybridserver.webservice;
 
-import java.sql.SQLException;
+import jakarta.jws.WebMethod;
+import jakarta.jws.WebParam;
+import jakarta.jws.WebService;
 
+@WebService(
+  name = "HybridServerService",
+  targetNamespace = "http://hybridserver.dai.esei.uvigo.es/"
+)
 public interface HybridServerService {
-  String[] getHtmlUuids() throws SQLException;
+  @WebMethod
+  String[] getHtmlUuids();
 
-  String[] getXmlUuids() throws SQLException;
+  @WebMethod
+  String[] getXmlUuids();
 
-  String[] getXsdUuids() throws SQLException;
+  @WebMethod
+  String[] getXsdUuids();
 
-  String[] getXsltUuids() throws SQLException;
-
-  /**
-   * @return the document content, or {@code null} if there is no document with that UUID
-   */
-  String getHtmlContent(String uuid) throws SQLException;
-
-  /**
-   * @return the document content, or {@code null} if there is no document with that UUID
-   */
-  String getXmlContent(String uuid) throws SQLException;
+  @WebMethod
+  String[] getXsltUuids();
 
   /**
    * @return the document content, or {@code null} if there is no document with that UUID
    */
-  String getXsdContent(String uuid) throws SQLException;
+  @WebMethod
+  String getHtmlContent(@WebParam(name = "uuid") String uuid);
 
   /**
    * @return the document content, or {@code null} if there is no document with that UUID
    */
-  String getXsltContent(String uuid) throws SQLException;
+  @WebMethod
+  String getXmlContent(@WebParam(name = "uuid") String uuid);
+
+  /**
+   * @return the document content, or {@code null} if there is no document with that UUID
+   */
+  @WebMethod
+  String getXsdContent(@WebParam(name = "uuid") String uuid);
+
+  /**
+   * @return the document content, or {@code null} if there is no document with that UUID
+   */
+  @WebMethod
+  String getXsltContent(@WebParam(name = "uuid") String uuid);
 
   /**
    * @return the associated XSD UUID, or {@code null} if there is no XSLT with that UUID
    */
-  String getXsdUuidForXslt(String xsltUuid) throws SQLException;
+  @WebMethod
+  String getXsdUuidForXslt(@WebParam(name = "xsltUuid") String xsltUuid);
 }

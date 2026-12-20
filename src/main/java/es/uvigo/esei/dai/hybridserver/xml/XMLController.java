@@ -22,15 +22,21 @@ import es.uvigo.esei.dai.hybridserver.http.HTTPRequestMethod;
 import es.uvigo.esei.dai.hybridserver.http.HTTPResponse;
 import es.uvigo.esei.dai.hybridserver.http.HTTPResponseStatus;
 import es.uvigo.esei.dai.hybridserver.http.MIME;
+import es.uvigo.esei.dai.hybridserver.webservice.DocumentType;
+import es.uvigo.esei.dai.hybridserver.webservice.RemoteServers;
 
 public final class XMLController extends DocumentController {
-  private final XmlPageStore xmlPages;
   private final XsltPageStore xsltPages;
   private final XsdPageStore xsdPages;
 
   public XMLController(XmlPageStore xmlPages, XsltPageStore xsltPages, XsdPageStore xsdPages) {
-    super(xmlPages, "xml", MIME.APPLICATION_XML.getMime());
-    this.xmlPages = xmlPages;
+    this(xmlPages, xsltPages, xsdPages, RemoteServers.none());
+  }
+
+  public XMLController(
+    XmlPageStore xmlPages, XsltPageStore xsltPages, XsdPageStore xsdPages, RemoteServers remoteServers
+  ) {
+    super(xmlPages, DocumentType.XML, MIME.APPLICATION_XML.getMime(), remoteServers);
     this.xsltPages = xsltPages;
     this.xsdPages = xsdPages;
   }
@@ -46,15 +52,16 @@ public final class XMLController extends DocumentController {
     if (xmlUuid == null || xsltUuid == null)
       return super.handle(request);
 
-    final Optional<String> xml = this.xmlPages.findContent(xmlUuid);
+    // Cada documento se busca primero en local y, si no está, en el resto de servidores.
+    final Optional<String> xml = this.findContent(xmlUuid);
     if (xml.isEmpty())
       return responseWithStatus(HTTPResponseStatus.S404);
 
-    final Optional<String> xsdUuid = this.xsltPages.findXsdUuid(xsltUuid);
+    final Optional<String> xsdUuid = this.findXsdUuid(xsltUuid);
     if (xsdUuid.isEmpty())
       return responseWithStatus(HTTPResponseStatus.S404);
 
-    final Optional<String> xsd = this.xsdPages.findContent(xsdUuid.get());
+    final Optional<String> xsd = this.findXsd(xsdUuid.get());
     if (xsd.isEmpty())
       return responseWithStatus(HTTPResponseStatus.S404);
 
@@ -65,6 +72,18 @@ public final class XMLController extends DocumentController {
     response.setContent(xml.get());
     response.putParameter(HTTPHeaders.CONTENT_TYPE.getHeader(), MIME.APPLICATION_XML.getMime());
     return response;
+  }
+
+  private Optional<String> findXsdUuid(String xsltUuid) throws SQLException {
+    final Optional<String> local = this.xsltPages.findXsdUuid(xsltUuid);
+
+    return local.isPresent() ? local : this.remoteServers.findXsdUuidForXslt(xsltUuid);
+  }
+
+  private Optional<String> findXsd(String xsdUuid) throws SQLException {
+    final Optional<String> local = this.xsdPages.findContent(xsdUuid);
+
+    return local.isPresent() ? local : this.remoteServers.findContent(DocumentType.XSD, xsdUuid);
   }
 
   private static HTTPResponse responseWithStatus(HTTPResponseStatus status) {

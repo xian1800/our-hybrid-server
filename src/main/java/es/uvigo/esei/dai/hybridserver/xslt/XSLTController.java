@@ -12,13 +12,19 @@ import es.uvigo.esei.dai.hybridserver.http.HTTPRequestMethod;
 import es.uvigo.esei.dai.hybridserver.http.HTTPResponse;
 import es.uvigo.esei.dai.hybridserver.http.HTTPResponseStatus;
 import es.uvigo.esei.dai.hybridserver.http.MIME;
+import es.uvigo.esei.dai.hybridserver.webservice.DocumentType;
+import es.uvigo.esei.dai.hybridserver.webservice.RemoteServers;
 
 public final class XSLTController extends DocumentController {
   private final XsltPageStore xslts;
   private final XsdPageStore xsds;
 
   public XSLTController(XsltPageStore xslts, XsdPageStore xsds) {
-    super(xslts, "xslt", MIME.APPLICATION_XML.getMime());
+    this(xslts, xsds, RemoteServers.none());
+  }
+
+  public XSLTController(XsltPageStore xslts, XsdPageStore xsds, RemoteServers remoteServers) {
+    super(xslts, DocumentType.XSLT, MIME.APPLICATION_XML.getMime(), remoteServers);
     this.xslts = xslts;
     this.xsds = xsds;
   }

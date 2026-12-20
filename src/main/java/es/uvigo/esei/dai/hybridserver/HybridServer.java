@@ -24,11 +24,9 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
-import java.util.Map;
+import java.util.List;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.Properties;
-import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -41,17 +39,20 @@ import es.uvigo.esei.dai.hybridserver.dao.JdbcXsltPageStore;
 import es.uvigo.esei.dai.hybridserver.dao.XmlPageStore;
 import es.uvigo.esei.dai.hybridserver.dao.XsdPageStore;
 import es.uvigo.esei.dai.hybridserver.dao.XsltPageStore;
-import es.uvigo.esei.dai.hybridserver.http.HTTPParseException;
+import es.uvigo.esei.dai.hybridserver.html.HTMLController;
 import es.uvigo.esei.dai.hybridserver.http.DocumentController;
+import es.uvigo.esei.dai.hybridserver.http.HTTPParseException;
 import es.uvigo.esei.dai.hybridserver.http.HTTPRequest;
 import es.uvigo.esei.dai.hybridserver.http.HTTPRequestMethod;
 import es.uvigo.esei.dai.hybridserver.http.HTTPResponse;
 import es.uvigo.esei.dai.hybridserver.http.HTTPResponseStatus;
+import es.uvigo.esei.dai.hybridserver.webservice.HybridServerService;
+import es.uvigo.esei.dai.hybridserver.webservice.HybridServerServiceImplementation;
+import es.uvigo.esei.dai.hybridserver.webservice.RemoteServers;
 import es.uvigo.esei.dai.hybridserver.xml.XMLController;
 import es.uvigo.esei.dai.hybridserver.xsd.XSDController;
 import es.uvigo.esei.dai.hybridserver.xslt.XSLTController;
-import es.uvigo.esei.dai.hybridserver.webservice.HybridServerService;
-import es.uvigo.esei.dai.hybridserver.webservice.HybridServerServiceImplementation;
+import jakarta.xml.ws.Endpoint;
 
 public class HybridServer implements AutoCloseable {
   private static final int DEFAULT_SERVICE_PORT = 8888;
@@ -62,11 +63,13 @@ public class HybridServer implements AutoCloseable {
 
   private final int servicePort;
   private final int numClients;
-  private final HtmlPageStore pages;
+  private final String webServiceURL;
+  private final DocumentController htmlController;
   private final DocumentController xmlController;
   private final DocumentController xsdController;
   private final XSLTController xsltController;
   private final HybridServerService webService;
+  private Endpoint endpoint;
   private volatile ServerSocket serverSocket;
   private Thread serverThread;
   private ExecutorService clientPool;
@@ -87,14 +90,17 @@ public class HybridServer implements AutoCloseable {
   private HybridServer(ServerSettings configuration) {
     this.servicePort = configuration.port;
     this.numClients = configuration.numClients;
-    this.pages = new JdbcHtmlPageStore(configuration.dbUrl, configuration.dbUser, configuration.dbPassword);
+    this.webServiceURL = configuration.webServiceURL;
+    final HtmlPageStore htmlPages = new JdbcHtmlPageStore(configuration.dbUrl, configuration.dbUser, configuration.dbPassword);
     final XmlPageStore xmlPages = new JdbcXmlPageStore(configuration.dbUrl, configuration.dbUser, configuration.dbPassword);
     final XsdPageStore xsdPages = new JdbcXsdPageStore(configuration.dbUrl, configuration.dbUser, configuration.dbPassword);
     final XsltPageStore xsltPages = new JdbcXsltPageStore(configuration.dbUrl, configuration.dbUser, configuration.dbPassword);
-    this.xmlController = new XMLController(xmlPages, xsltPages, xsdPages);
-    this.xsdController = new XSDController(xsdPages);
-    this.xsltController = new XSLTController(xsltPages, xsdPages);
-    this.webService = new HybridServerServiceImplementation(this.pages, xmlPages, xsdPages, xsltPages);
+    final RemoteServers remoteServers = new RemoteServers(configuration.servers);
+    this.htmlController = new HTMLController(htmlPages, remoteServers);
+    this.xmlController = new XMLController(xmlPages, xsltPages, xsdPages, remoteServers);
+    this.xsdController = new XSDController(xsdPages, remoteServers);
+    this.xsltController = new XSLTController(xsltPages, xsdPages, remoteServers);
+    this.webService = new HybridServerServiceImplementation(htmlPages, xmlPages, xsdPages, xsltPages);
   }
 
   public int getPort() {
@@ -102,6 +108,9 @@ public class HybridServer implements AutoCloseable {
   }
 
   public void start() {
+    if (this.webServiceURL != null)
+      this.endpoint = Endpoint.publish(this.webServiceURL, this.webService);
+
     this.stop = false;
     this.clientPool = Executors.newFixedThreadPool(this.numClients);
     this.serverThread = new Thread(this::acceptClients);
@@ -158,6 +167,11 @@ public class HybridServer implements AutoCloseable {
 
   @Override
   public void close() {
+    if (this.endpoint != null) {
+      this.endpoint.stop();
+      this.endpoint = null;
+    }
+
     if (this.serverThread == null)
       return;
 
@@ -195,7 +209,7 @@ public class HybridServer implements AutoCloseable {
       );
       response.putParameter("Content-Type", "text/html");
     } else if (resourceName.equals("html")) {
-      this.createHtmlResponse(request, response);
+      return this.htmlController.handle(request);
     } else if (resourceName.equals("xml")) {
       return this.xmlController.handle(request);
     } else if (resourceName.equals("xsd")) {
@@ -207,62 +221,6 @@ public class HybridServer implements AutoCloseable {
     }
 
     return response;
-  }
-
-  private void createHtmlResponse(HTTPRequest request, HTTPResponse response) throws SQLException {
-    if (request.getMethod() == HTTPRequestMethod.GET) {
-      final String uuid = request.getResourceParameters().get("uuid");
-
-      if (uuid == null) {
-        final StringBuilder content = new StringBuilder(
-          "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"UTF-8\"><title>HTML pages</title></head>"
-            + "<body><h1>HTML pages</h1><ul>"
-        );
-
-        for (String pageUuid : this.pages.listUuids()) {
-          content.append("<li><a href=\"html?uuid=").append(pageUuid).append("\">")
-            .append(pageUuid).append("</a></li>");
-        }
-
-        response.setContent(content.append("</ul></body></html>").toString());
-        response.putParameter("Content-Type", "text/html");
-      } else {
-        final Optional<String> page = this.pages.findContent(uuid);
-
-        if (page.isPresent()) {
-          response.setContent(page.get());
-          response.putParameter("Content-Type", "text/html");
-        } else {
-          response.setStatus(HTTPResponseStatus.S404);
-        }
-      }
-    } else if (request.getMethod() == HTTPRequestMethod.POST) {
-      final Map<String, String> parameters = request.getResourceParameters();
-
-      if (!parameters.containsKey("html")
-        || !parameters.keySet().stream().allMatch(parameter -> parameter.equals("html") || parameter.equals("uuid"))) {
-        response.setStatus(HTTPResponseStatus.S400);
-      } else {
-        final String uuid = UUID.randomUUID().toString();
-        this.pages.insert(uuid, parameters.get("html"));
-        response.setContent(
-          "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"UTF-8\"><title>HTML page created</title></head>"
-            + "<body><p><a href=\"html?uuid=" + uuid + "\">" + uuid + "</a></p></body></html>"
-        );
-        response.putParameter("Content-Type", "text/html");
-      }
-    } else if (request.getMethod() == HTTPRequestMethod.DELETE) {
-      final String uuid = request.getResourceParameters().get("uuid");
-
-      if (uuid == null || !this.pages.delete(uuid)) {
-        response.setStatus(HTTPResponseStatus.S404);
-      } else {
-        response.setContent("<html><body><p>Page deleted successfully.</p></body></html>");
-        response.putParameter("Content-Type", "text/html");
-      }
-    } else {
-      response.setStatus(HTTPResponseStatus.S400);
-    }
   }
 
   private static Properties defaultProperties() {
@@ -293,7 +251,9 @@ public class HybridServer implements AutoCloseable {
       numClients,
       requireProperty(properties, "db.url"),
       requireProperty(properties, "db.user"),
-      properties.getProperty("db.password")
+      properties.getProperty("db.password"),
+      null,
+      List.of()
     );
   }
 
@@ -313,7 +273,9 @@ public class HybridServer implements AutoCloseable {
       numClients,
       requireValue(configuration.getDbURL(), "db.url"),
       requireValue(configuration.getDbUser(), "db.user"),
-      configuration.getDbPassword()
+      configuration.getDbPassword(),
+      configuration.getWebServiceURL(),
+      configuration.getServers() == null ? List.of() : configuration.getServers()
     );
   }
 
@@ -347,13 +309,20 @@ public class HybridServer implements AutoCloseable {
     private final String dbUrl;
     private final String dbUser;
     private final String dbPassword;
+    private final String webServiceURL;
+    private final List<ServerConfiguration> servers;
 
-    private ServerSettings(int port, int numClients, String dbUrl, String dbUser, String dbPassword) {
+    private ServerSettings(
+      int port, int numClients, String dbUrl, String dbUser, String dbPassword,
+      String webServiceURL, List<ServerConfiguration> servers
+    ) {
       this.port = port;
       this.numClients = numClients;
       this.dbUrl = dbUrl;
       this.dbUser = dbUser;
       this.dbPassword = dbPassword;
+      this.webServiceURL = webServiceURL == null || webServiceURL.isBlank() ? null : webServiceURL.trim();
+      this.servers = servers;
     }
   }
 }
