@@ -12,9 +12,9 @@ import javax.xml.validation.SchemaFactory;
 
 import org.xml.sax.SAXException;
 
+import es.uvigo.esei.dai.hybridserver.dao.XmlPageStore;
 import es.uvigo.esei.dai.hybridserver.dao.XsdPageStore;
 import es.uvigo.esei.dai.hybridserver.dao.XsltPageStore;
-import es.uvigo.esei.dai.hybridserver.dao.XmlPageStore;
 import es.uvigo.esei.dai.hybridserver.http.DocumentController;
 import es.uvigo.esei.dai.hybridserver.http.HTTPHeaders;
 import es.uvigo.esei.dai.hybridserver.http.HTTPRequest;
@@ -52,7 +52,6 @@ public final class XMLController extends DocumentController {
     if (xmlUuid == null || xsltUuid == null)
       return super.handle(request);
 
-    // Cada documento se busca primero en local y, si no está, en el resto de servidores.
     final Optional<String> xml = this.findContent(xmlUuid);
     if (xml.isEmpty())
       return responseWithStatus(HTTPResponseStatus.S404);
