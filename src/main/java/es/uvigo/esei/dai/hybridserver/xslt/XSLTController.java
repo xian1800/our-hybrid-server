@@ -46,7 +46,8 @@ public final class XSLTController extends DocumentController {
       return response;
     }
 
-    if (this.xsds.findContent(xsdUuid).isEmpty()) {
+    if (this.xsds.findContent(xsdUuid).isEmpty()
+      && this.remoteServers.findContent(DocumentType.XSD, xsdUuid).isEmpty()) {
       response.setStatus(HTTPResponseStatus.S404);
       return response;
     }
